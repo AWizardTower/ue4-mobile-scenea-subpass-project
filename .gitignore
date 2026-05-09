@@ -1,0 +1,30 @@
+# Unreal generated files
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# IDE and local workspace state
+.vs/
+.idea/
+*.sln
+*.suo
+*.user
+*.VC.db
+*.VC.db-shm
+*.VC.db-wal
+
+# Build outputs and symbols
+*.dll
+*.exe
+*.exp
+*.lib
+*.pdb
+*.target
+*.modules
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
