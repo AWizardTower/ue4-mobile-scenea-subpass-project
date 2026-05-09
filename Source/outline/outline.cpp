@@ -80,6 +80,11 @@ static FAutoConsoleCommand CmdLuokeCompare(
 	TEXT("Switch to Luoke compare/debug path."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokePreset, ELuokeMobilePipelinePreset::CompareDebug));
 
+static FAutoConsoleCommand CmdLuokeRGB10A2NoEncode(
+	TEXT("luoke_rgb10a2_noencode"),
+	TEXT("Switch to Luoke RGB10A2 no-encode problem repro path."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokePreset, ELuokeMobilePipelinePreset::RGB10A2NoEncode));
+
 static FAutoConsoleCommand CmdLuokeMaskDarken(
 	TEXT("luoke_mask_darken"),
 	TEXT("Use Luoke mask effect as scene darkening."),

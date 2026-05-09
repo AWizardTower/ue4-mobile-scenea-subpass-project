@@ -56,6 +56,8 @@ const TCHAR* GetLuokePresetName(ELuokeMobilePipelinePreset Preset)
 		return TEXT("SceneColorAlphaOptimized");
 	case ELuokeMobilePipelinePreset::CompareDebug:
 		return TEXT("CompareDebug");
+	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
+		return TEXT("RGB10A2NoEncode");
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return TEXT("StockUE");
@@ -87,6 +89,8 @@ int32 ToPipelineMode(ELuokeMobilePipelinePreset Preset)
 		return 2;
 	case ELuokeMobilePipelinePreset::CompareDebug:
 		return 3;
+	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
+		return 4;
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return 0;
@@ -108,6 +112,7 @@ int32 ToDebugView(ELuokeMobilePipelinePreset Preset, int32 VisualizeMode)
 	case ELuokeMobilePipelinePreset::CompareDebug:
 		BaseDebugView = 3;
 		break;
+	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return 0;
@@ -172,8 +177,8 @@ void ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset 
 	SetLuokeFloatCVar(TEXT("r.Luoke.HDRRange"), 8.0f);
 	SetLuokeFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.15f);
 	SetLuokeIntCVar(TEXT("r.Luoke.SceneClassDataIndex"), 0);
-	SetLuokeIntCVar(TEXT("r.Luoke.ForceSceneColorA2"), Mode == 2 || Mode == 3 ? 1 : 0);
-	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), Mode == 2 || Mode == 3 ? 1 : 0);
+	SetLuokeIntCVar(TEXT("r.Luoke.ForceSceneColorA2"), Mode == 2 || Mode == 3 || Mode == 4 ? 1 : 0);
+	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), Mode == 2 || Mode == 3 || Mode == 4 ? 1 : 0);
 	SetLuokeIntCVar(TEXT("r.CustomDepth"), PresetNeedsCustomDepth(Preset) ? 3 : 0);
 
 	SetLuokeIntCVar(TEXT("r.Luoke.DebugView"), ToDebugView(Preset, VisualizeMode));

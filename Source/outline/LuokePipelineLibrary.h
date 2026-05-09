@@ -12,7 +12,8 @@ enum class ELuokeMobilePipelinePreset : uint8
 	StockUE UMETA(DisplayName = "Stock UE"),
 	CustomDepthBaseline UMETA(DisplayName = "CustomDepth Baseline"),
 	SceneColorAlphaOptimized UMETA(DisplayName = "SceneColor Alpha Optimized"),
-	CompareDebug UMETA(DisplayName = "Compare Debug")
+	CompareDebug UMETA(DisplayName = "Compare Debug"),
+	RGB10A2NoEncode UMETA(DisplayName = "RGB10A2 No Encode")
 };
 
 UCLASS()
