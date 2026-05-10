@@ -58,6 +58,8 @@ const TCHAR* GetLuokePresetName(ELuokeMobilePipelinePreset Preset)
 		return TEXT("CompareDebug");
 	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
 		return TEXT("RGB10A2NoEncode");
+	case ELuokeMobilePipelinePreset::RGB10A2ScaleEncode:
+		return TEXT("RGB10A2ScaleEncode");
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return TEXT("StockUE");
@@ -91,6 +93,8 @@ int32 ToPipelineMode(ELuokeMobilePipelinePreset Preset)
 		return 3;
 	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
 		return 4;
+	case ELuokeMobilePipelinePreset::RGB10A2ScaleEncode:
+		return 5;
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return 0;
@@ -113,6 +117,7 @@ int32 ToDebugView(ELuokeMobilePipelinePreset Preset, int32 VisualizeMode)
 		BaseDebugView = 3;
 		break;
 	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
+	case ELuokeMobilePipelinePreset::RGB10A2ScaleEncode:
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return 0;
@@ -172,13 +177,14 @@ void ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset 
 {
 	const int32 Mode = ToPipelineMode(Preset);
 	const int32 VisualizeMode = GetLuokeMaskVisualizeModeFromDebugView(GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView")));
+	const bool bUseRGB10A2SceneColor = Mode == 2 || Mode == 3 || Mode == 4 || Mode == 5;
 
 	SetLuokeIntCVar(TEXT("r.Luoke.MobilePipelineMode"), Mode);
-	SetLuokeFloatCVar(TEXT("r.Luoke.HDRRange"), 8.0f);
+	SetLuokeFloatCVar(TEXT("r.Luoke.HDRRange"), Mode == 5 ? 32.0f : 8.0f);
 	SetLuokeFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.15f);
 	SetLuokeIntCVar(TEXT("r.Luoke.SceneClassDataIndex"), 0);
-	SetLuokeIntCVar(TEXT("r.Luoke.ForceSceneColorA2"), Mode == 2 || Mode == 3 || Mode == 4 ? 1 : 0);
-	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), Mode == 2 || Mode == 3 || Mode == 4 ? 1 : 0);
+	SetLuokeIntCVar(TEXT("r.Luoke.ForceSceneColorA2"), bUseRGB10A2SceneColor ? 1 : 0);
+	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), bUseRGB10A2SceneColor ? 1 : 0);
 	SetLuokeIntCVar(TEXT("r.CustomDepth"), PresetNeedsCustomDepth(Preset) ? 3 : 0);
 
 	SetLuokeIntCVar(TEXT("r.Luoke.DebugView"), ToDebugView(Preset, VisualizeMode));

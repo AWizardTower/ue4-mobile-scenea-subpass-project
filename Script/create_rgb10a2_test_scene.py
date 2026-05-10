@@ -144,6 +144,61 @@ def create_gradient_material():
     return material
 
 
+def create_banding_ramp_material():
+    name = "M_RGB10A2_BandingRamp"
+    path = ASSET_DIR + "/" + name
+    delete_asset_if_exists(path)
+
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    material = tools.create_asset(name, ASSET_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    if not material:
+        raise RuntimeError("Failed to create material {0}".format(path))
+
+    try:
+        material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        material.set_editor_property("two_sided", True)
+    except Exception:
+        pass
+
+    dark = unreal.MaterialEditingLibrary.create_material_expression(
+        material, unreal.MaterialExpressionConstant3Vector, -720, -120
+    )
+    dark.set_editor_property("constant", unreal.LinearColor(0.020, 0.018, 0.030, 1.0))
+
+    light = unreal.MaterialEditingLibrary.create_material_expression(
+        material, unreal.MaterialExpressionConstant3Vector, -720, 80
+    )
+    light.set_editor_property("constant", unreal.LinearColor(0.280, 0.180, 0.320, 1.0))
+
+    texcoord = unreal.MaterialEditingLibrary.create_material_expression(
+        material, unreal.MaterialExpressionTextureCoordinate, -760, 280
+    )
+
+    mask = unreal.MaterialEditingLibrary.create_material_expression(
+        material, unreal.MaterialExpressionComponentMask, -520, 260
+    )
+    mask.set_editor_property("r", False)
+    mask.set_editor_property("g", True)
+    mask.set_editor_property("b", False)
+    mask.set_editor_property("a", False)
+
+    lerp = unreal.MaterialEditingLibrary.create_material_expression(
+        material, unreal.MaterialExpressionLinearInterpolate, -300, 0
+    )
+
+    unreal.MaterialEditingLibrary.connect_material_expressions(texcoord, "", mask, "Input")
+    unreal.MaterialEditingLibrary.connect_material_expressions(dark, "", lerp, "A")
+    unreal.MaterialEditingLibrary.connect_material_expressions(light, "", lerp, "B")
+    unreal.MaterialEditingLibrary.connect_material_expressions(mask, "", lerp, "Alpha")
+    unreal.MaterialEditingLibrary.connect_material_property(
+        lerp, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR
+    )
+
+    unreal.MaterialEditingLibrary.recompile_material(material)
+    unreal.EditorAssetLibrary.save_loaded_asset(material)
+    return material
+
+
 def set_actor_label(actor, label):
     try:
         actor.set_actor_label(label)
@@ -271,17 +326,14 @@ def look_at_rotation(start, target):
 def create_level():
     ensure_dir(ASSET_DIR)
 
-    # When this is launched from an already-open editor, save the current map first
-    # so new_level() does not hit a dirty-level prompt.
-    try:
-        unreal.EditorLevelLibrary.save_current_level()
-    except Exception as exc:
-        log("Current level save skipped: {0}".format(exc))
+    # Do not silently save the currently open map here. If the editor has another
+    # dirty level open, save it manually before running this script.
 
     hot_mat = create_emissive_material("M_RGB10A2_Emissive_32_20_8", (32.0, 20.0, 8.0))
     mid_mat = create_emissive_material("M_RGB10A2_Emissive_16_12_6", (16.0, 12.0, 6.0))
     floor_mat = create_lit_material("M_RGB10A2_NeutralFloor", (0.48, 0.48, 0.48))
     gradient_mat = create_gradient_material()
+    banding_mat = create_banding_ramp_material()
 
     if unreal.EditorAssetLibrary.does_asset_exist(MAP_PATH):
         log("Loading existing level {0}".format(MAP_PATH))
@@ -301,6 +353,17 @@ def create_level():
         unreal.Vector(700.0, 0.0, 320.0),
         make_rotator(90.0, 0.0),
         unreal.Vector(16.0, 9.0, 1.0),
+    )
+
+    # A deliberately low-luminance ramp. Scale encode with a high HDR range spends
+    # very few RGB10A2 codes here, so this panel should reveal the second PPT issue.
+    spawn_static_mesh(
+        "RGB10A2_Banding_Ramp_Panel",
+        "/Engine/BasicShapes/Plane.Plane",
+        banding_mat,
+        unreal.Vector(520.0, 360.0, 220.0),
+        make_rotator(90.0, 0.0),
+        unreal.Vector(4.5, 3.0, 1.0),
     )
 
     # Neutral floor gives the bloom a visible reference.
