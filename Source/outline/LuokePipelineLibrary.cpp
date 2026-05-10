@@ -60,6 +60,8 @@ const TCHAR* GetLuokePresetName(ELuokeMobilePipelinePreset Preset)
 		return TEXT("RGB10A2NoEncode");
 	case ELuokeMobilePipelinePreset::RGB10A2ScaleEncode:
 		return TEXT("RGB10A2ScaleEncode");
+	case ELuokeMobilePipelinePreset::RGB10A2SqrtEncode:
+		return TEXT("RGB10A2SqrtEncode");
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return TEXT("StockUE");
@@ -95,6 +97,8 @@ int32 ToPipelineMode(ELuokeMobilePipelinePreset Preset)
 		return 4;
 	case ELuokeMobilePipelinePreset::RGB10A2ScaleEncode:
 		return 5;
+	case ELuokeMobilePipelinePreset::RGB10A2SqrtEncode:
+		return 6;
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return 0;
@@ -118,6 +122,7 @@ int32 ToDebugView(ELuokeMobilePipelinePreset Preset, int32 VisualizeMode)
 		break;
 	case ELuokeMobilePipelinePreset::RGB10A2NoEncode:
 	case ELuokeMobilePipelinePreset::RGB10A2ScaleEncode:
+	case ELuokeMobilePipelinePreset::RGB10A2SqrtEncode:
 	case ELuokeMobilePipelinePreset::StockUE:
 	default:
 		return 0;
@@ -177,10 +182,10 @@ void ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset 
 {
 	const int32 Mode = ToPipelineMode(Preset);
 	const int32 VisualizeMode = GetLuokeMaskVisualizeModeFromDebugView(GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView")));
-	const bool bUseRGB10A2SceneColor = Mode == 2 || Mode == 3 || Mode == 4 || Mode == 5;
+	const bool bUseRGB10A2SceneColor = Mode == 2 || Mode == 3 || Mode == 4 || Mode == 5 || Mode == 6;
 
 	SetLuokeIntCVar(TEXT("r.Luoke.MobilePipelineMode"), Mode);
-	SetLuokeFloatCVar(TEXT("r.Luoke.HDRRange"), Mode == 5 ? 32.0f : 8.0f);
+	SetLuokeFloatCVar(TEXT("r.Luoke.HDRRange"), Mode == 5 || Mode == 6 ? 32.0f : 8.0f);
 	SetLuokeFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.15f);
 	SetLuokeIntCVar(TEXT("r.Luoke.SceneClassDataIndex"), 0);
 	SetLuokeIntCVar(TEXT("r.Luoke.ForceSceneColorA2"), bUseRGB10A2SceneColor ? 1 : 0);

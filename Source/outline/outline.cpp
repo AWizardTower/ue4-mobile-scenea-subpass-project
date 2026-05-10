@@ -90,6 +90,11 @@ static FAutoConsoleCommand CmdLuokeRGB10A2ScaleEncode(
 	TEXT("Switch to Luoke RGB10A2 scale-encode path from the video."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokePreset, ELuokeMobilePipelinePreset::RGB10A2ScaleEncode));
 
+static FAutoConsoleCommand CmdLuokeRGB10A2SqrtEncode(
+	TEXT("luoke_rgb10a2_sqrt"),
+	TEXT("Switch to Luoke RGB10A2 sqrt-encode path from the video."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokePreset, ELuokeMobilePipelinePreset::RGB10A2SqrtEncode));
+
 static FAutoConsoleCommand CmdLuokeMaskDarken(
 	TEXT("luoke_mask_darken"),
 	TEXT("Use Luoke mask effect as scene darkening."),
