@@ -10,6 +10,14 @@
 
 namespace
 {
+TAutoConsoleVariable<int32> CVarLuokeForceLegacyMobileTonemapper(
+	TEXT("r.Luoke.ForceLegacyMobileTonemapper"),
+	0,
+	TEXT("Force Luoke classification presets to use the legacy mobile tonemapper path.\n")
+	TEXT("0: Do not touch r.Mobile.TonemapperFilm.\n")
+	TEXT("1: Set r.Mobile.TonemapperFilm=0 for CustomDepth/SceneColorA/Compare debug modes."),
+	ECVF_Default);
+
 void SetLuokeIntCVar(const TCHAR* Name, int32 Value)
 {
 	if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
@@ -136,6 +144,13 @@ bool PresetNeedsCustomDepth(ELuokeMobilePipelinePreset Preset)
 	return Preset == ELuokeMobilePipelinePreset::CustomDepthBaseline || Preset == ELuokeMobilePipelinePreset::CompareDebug;
 }
 
+bool PresetUsesLuokeClassificationDebugPath(ELuokeMobilePipelinePreset Preset)
+{
+	return Preset == ELuokeMobilePipelinePreset::CustomDepthBaseline
+		|| Preset == ELuokeMobilePipelinePreset::SceneColorAlphaOptimized
+		|| Preset == ELuokeMobilePipelinePreset::CompareDebug;
+}
+
 UWorld* GetLuokeWorld(UObject* WorldContextObject)
 {
 	return GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
@@ -192,16 +207,23 @@ void ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset 
 	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), bUseRGB10A2SceneColor ? 1 : 0);
 	SetLuokeIntCVar(TEXT("r.CustomDepth"), PresetNeedsCustomDepth(Preset) ? 3 : 0);
 
+	if (GetLuokeIntCVarValue(TEXT("r.Luoke.ForceLegacyMobileTonemapper")) != 0)
+	{
+		SetLuokeIntCVar(TEXT("r.Mobile.TonemapperFilm"), PresetUsesLuokeClassificationDebugPath(Preset) ? 0 : 1);
+	}
+
 	SetLuokeIntCVar(TEXT("r.Luoke.DebugView"), ToDebugView(Preset, VisualizeMode));
 
-	UE_LOG(LogTemp, Display, TEXT("Luoke preset %s applied: Mode=%d DebugView=%d VisualizeMode=%d DarkenFactor=%.2f ForceSceneColorA2=%d CustomDepth=%d."),
+	UE_LOG(LogTemp, Display, TEXT("Luoke preset %s applied: Mode=%d DebugView=%d VisualizeMode=%d DarkenFactor=%.2f ForceSceneColorA2=%d CustomDepth=%d ForceLegacyMobileTonemapper=%d MobileTonemapperFilm=%d."),
 		GetLuokePresetName(Preset),
 		GetLuokeIntCVarValue(TEXT("r.Luoke.MobilePipelineMode")),
 		GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView")),
 		GetLuokeMaskVisualizeModeFromDebugView(GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView"))),
 		GetLuokeFloatCVarValue(TEXT("r.Luoke.SceneDarkenFactor")),
 		GetLuokeIntCVarValue(TEXT("r.Luoke.ForceSceneColorA2")),
-		GetLuokeIntCVarValue(TEXT("r.CustomDepth")));
+		GetLuokeIntCVarValue(TEXT("r.CustomDepth")),
+		GetLuokeIntCVarValue(TEXT("r.Luoke.ForceLegacyMobileTonemapper")),
+		GetLuokeIntCVarValue(TEXT("r.Mobile.TonemapperFilm")));
 }
 
 void ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(int32 VisualizeMode)
