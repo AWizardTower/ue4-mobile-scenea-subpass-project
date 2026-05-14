@@ -18,6 +18,14 @@ void SetIntCVar(const TCHAR* Name, int32 Value)
 	}
 }
 
+void SetFloatCVar(const TCHAR* Name, float Value)
+{
+	if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+	{
+		CVar->Set(Value, ECVF_SetByConsole);
+	}
+}
+
 UWorld* FindLuokeCommandWorld()
 {
 	if (!GEngine)
@@ -89,11 +97,51 @@ void RunLuokeProfilePreset(ELuokeMobilePipelinePreset Preset)
 {
 	SetIntCVar(TEXT("r.Luoke.ForceLegacyMobileTonemapper"), 0);
 	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
+	SetIntCVar(TEXT("r.Luoke.MaskApplyStage"), 1);
 	ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(0);
 	RunLuokePreset(Preset);
+	ULuokePipelineLibrary::SetLuokeMaskApplyStage(1);
 	ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(0);
 
 	UE_LOG(LogTemp, Display, TEXT("Luoke profile preset applied with Film tonemapper: ForceLegacyMobileTonemapper=0 MobileTonemapperFilm=1."));
+}
+
+void RunLuokeEffectsPreset(ELuokeMobilePipelinePreset Preset)
+{
+	SetIntCVar(TEXT("r.Luoke.ForceLegacyMobileTonemapper"), 0);
+	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
+	SetIntCVar(TEXT("r.SeparateTranslucency"), 1);
+	SetIntCVar(TEXT("r.SeparateTranslucencyScreenPercentage"), 100);
+
+	if (UWorld* World = FindLuokeCommandWorld())
+	{
+		const int32 UpdatedActorCount = ULuokePipelineLibrary::ApplyLuokeEffectsPresetToTaggedActors(
+			World,
+			Preset,
+			TEXT("Character"),
+			TEXT("Effect"));
+		SetFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.0f);
+		ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(0);
+		UE_LOG(LogTemp, Display, TEXT("Luoke effects preset applied to %d character actor(s) in world %s. Scene darken factor forced to 0 for observation. Effect tag is validated separately and is not written into SceneColor.A."), UpdatedActorCount, *World->GetName());
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("Luoke effects preset applied without a world; tagged actors were not updated."));
+	ULuokePipelineLibrary::ApplyLuokePipelinePreset(Preset);
+	ULuokePipelineLibrary::SetLuokeMaskApplyStage(2);
+	SetFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.0f);
+	ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(0);
+}
+
+void ValidateLuokeEffects()
+{
+	if (UWorld* World = FindLuokeCommandWorld())
+	{
+		ULuokePipelineLibrary::ValidateLuokeEffectActors(World, TEXT("Effect"));
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("Luoke effect validation skipped: no PIE/Game/Editor world found."));
 }
 
 static FAutoConsoleCommand CmdLuokeStock(
@@ -175,6 +223,26 @@ static FAutoConsoleCommand CmdLuokeProfileSceneA(
 	TEXT("luoke_profile_scenea"),
 	TEXT("Switch to Luoke SceneColor.A optimized path for fair Film tonemapper profiling."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokeProfilePreset, ELuokeMobilePipelinePreset::SceneColorAlphaOptimized));
+
+static FAutoConsoleCommand CmdLuokeEffectsSceneA(
+	TEXT("luoke_effects_scenea"),
+	TEXT("Switch to Luoke SceneColor.A path that applies the mask after normal translucency and before mobile separate translucency."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeEffectsPreset, ELuokeMobilePipelinePreset::SceneColorAlphaOptimized));
+
+static FAutoConsoleCommand CmdLuokeEffectsCustomDepth(
+	TEXT("luoke_effects_customdepth"),
+	TEXT("Switch to Luoke CustomDepth baseline using the after-translucency mask pass."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeEffectsPreset, ELuokeMobilePipelinePreset::CustomDepthBaseline));
+
+static FAutoConsoleCommand CmdLuokeEffectsCompare(
+	TEXT("luoke_effects_compare"),
+	TEXT("Switch to Luoke compare path using the after-translucency mask pass."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeEffectsPreset, ELuokeMobilePipelinePreset::CompareDebug));
+
+static FAutoConsoleCommand CmdLuokeValidateEffects(
+	TEXT("luoke_validate_effects"),
+	TEXT("Log Effect-tagged actors and whether their materials are routed through Mobile Separate Translucency."),
+	FConsoleCommandDelegate::CreateStatic(&ValidateLuokeEffects));
 
 static FAutoConsoleCommand CmdLuokeForceMobileTonemapOn(
 	TEXT("luoke_force_mobile_tonemap_on"),

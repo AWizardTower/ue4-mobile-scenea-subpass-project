@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialRelevance.h"
 
 namespace
 {
@@ -204,6 +206,7 @@ void ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset 
 	SetLuokeFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.15f);
 	SetLuokeIntCVar(TEXT("r.Luoke.SceneClassDataIndex"), 0);
 	SetLuokeIntCVar(TEXT("r.Luoke.ForceSceneColorA2"), bUseRGB10A2SceneColor ? 1 : 0);
+	SetLuokeIntCVar(TEXT("r.Luoke.MaskApplyStage"), PresetUsesLuokeClassificationDebugPath(Preset) ? 1 : 0);
 	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), bUseRGB10A2SceneColor ? 1 : 0);
 	SetLuokeIntCVar(TEXT("r.CustomDepth"), PresetNeedsCustomDepth(Preset) ? 3 : 0);
 
@@ -214,11 +217,12 @@ void ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset 
 
 	SetLuokeIntCVar(TEXT("r.Luoke.DebugView"), ToDebugView(Preset, VisualizeMode));
 
-	UE_LOG(LogTemp, Display, TEXT("Luoke preset %s applied: Mode=%d DebugView=%d VisualizeMode=%d DarkenFactor=%.2f ForceSceneColorA2=%d CustomDepth=%d ForceLegacyMobileTonemapper=%d MobileTonemapperFilm=%d."),
+	UE_LOG(LogTemp, Display, TEXT("Luoke preset %s applied: Mode=%d DebugView=%d VisualizeMode=%d MaskApplyStage=%d DarkenFactor=%.2f ForceSceneColorA2=%d CustomDepth=%d ForceLegacyMobileTonemapper=%d MobileTonemapperFilm=%d."),
 		GetLuokePresetName(Preset),
 		GetLuokeIntCVarValue(TEXT("r.Luoke.MobilePipelineMode")),
 		GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView")),
 		GetLuokeMaskVisualizeModeFromDebugView(GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView"))),
+		GetLuokeIntCVarValue(TEXT("r.Luoke.MaskApplyStage")),
 		GetLuokeFloatCVarValue(TEXT("r.Luoke.SceneDarkenFactor")),
 		GetLuokeIntCVarValue(TEXT("r.Luoke.ForceSceneColorA2")),
 		GetLuokeIntCVarValue(TEXT("r.CustomDepth")),
@@ -243,6 +247,13 @@ void ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(int32 VisualizeMode)
 
 	UE_LOG(LogTemp, Display, TEXT("Luoke mask visualize mode set to %d (0=darken, 1=false-color classes, 2=full-screen magenta branch probe)."),
 		GetLuokeMaskVisualizeModeFromDebugView(GetLuokeIntCVarValue(TEXT("r.Luoke.DebugView"))));
+}
+
+void ULuokePipelineLibrary::SetLuokeMaskApplyStage(int32 MaskApplyStage)
+{
+	const int32 ClampedStage = FMath::Clamp(MaskApplyStage, 0, 2);
+	SetLuokeIntCVar(TEXT("r.Luoke.MaskApplyStage"), ClampedStage);
+	UE_LOG(LogTemp, Display, TEXT("Luoke mask apply stage set to %d (0=off, 1=tonemap profile, 2=after normal translucency)."), ClampedStage);
 }
 
 void ULuokePipelineLibrary::SetActorLuokeSceneClass(AActor* Actor, float SceneClass, bool bRenderCustomDepth, int32 CustomDepthStencilValue)
@@ -295,6 +306,78 @@ int32 ULuokePipelineLibrary::ApplyLuokeSceneClassByTag(UObject* WorldContextObje
 	}
 
 	return UpdatedActorCount;
+}
+
+int32 ULuokePipelineLibrary::ApplyLuokeEffectsPresetToTaggedActors(UObject* WorldContextObject, ELuokeMobilePipelinePreset Preset, FName CharacterTag, FName EffectTag)
+{
+	ApplyLuokePipelinePreset(Preset);
+	SetLuokeMaskApplyStage(2);
+	SetLuokeIntCVar(TEXT("r.Mobile.ForceDepthResolve"), 1);
+
+	UWorld* World = GetLuokeWorld(WorldContextObject);
+	const int32 ResetComponentCount = ResetLuokeSceneClassWorld(World);
+	UE_LOG(LogTemp, Display, TEXT("Luoke effects path reset %d primitive components before applying preset."), ResetComponentCount);
+
+	const bool bRenderCustomDepth = PresetNeedsCustomDepth(Preset);
+	const int32 UpdatedActorCount = ApplyLuokeSceneClassByTag(WorldContextObject, CharacterTag, 1.0f, bRenderCustomDepth, 1);
+
+	if (!EffectTag.IsNone())
+	{
+		UE_LOG(LogTemp, Display, TEXT("Luoke effects path leaves actors tagged '%s' out of SceneColor.A/CustomDepth masks. Protect selected translucent effects with Mobile Separate Translucency instead."),
+			*EffectTag.ToString());
+	}
+
+	return UpdatedActorCount;
+}
+
+int32 ULuokePipelineLibrary::ValidateLuokeEffectActors(UObject* WorldContextObject, FName EffectTag)
+{
+	UWorld* World = GetLuokeWorld(WorldContextObject);
+	if (!World || EffectTag.IsNone())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Luoke validate effects skipped: missing world or effect tag."));
+		return 0;
+	}
+
+	int32 EffectActorCount = 0;
+	for (TActorIterator<AActor> ActorIt(World); ActorIt; ++ActorIt)
+	{
+		AActor* Actor = *ActorIt;
+		if (!Actor || !Actor->ActorHasTag(EffectTag))
+		{
+			continue;
+		}
+
+		++EffectActorCount;
+
+		TArray<UPrimitiveComponent*> PrimitiveComponents;
+		Actor->GetComponents<UPrimitiveComponent>(PrimitiveComponents);
+
+		for (UPrimitiveComponent* PrimitiveComponent : PrimitiveComponents)
+		{
+			if (!PrimitiveComponent)
+			{
+				continue;
+			}
+
+			const int32 MaterialCount = PrimitiveComponent->GetNumMaterials();
+			for (int32 MaterialIndex = 0; MaterialIndex < MaterialCount; ++MaterialIndex)
+			{
+				UMaterialInterface* Material = PrimitiveComponent->GetMaterial(MaterialIndex);
+				const bool bMobileSeparateTranslucency = Material && Material->GetRelevance_Concurrent(ERHIFeatureLevel::ES3_1).bSeparateTranslucency;
+
+				UE_LOG(LogTemp, Display, TEXT("Luoke effect validation: Actor=%s Component=%s Material[%d]=%s MobileSeparateTranslucency=%s."),
+					*Actor->GetName(),
+					*PrimitiveComponent->GetName(),
+					MaterialIndex,
+					Material ? *Material->GetName() : TEXT("<none>"),
+					bMobileSeparateTranslucency ? TEXT("true") : TEXT("false"));
+			}
+		}
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("Luoke effect validation finished: %d actor(s) with tag '%s'."), EffectActorCount, *EffectTag.ToString());
+	return EffectActorCount;
 }
 
 int32 ULuokePipelineLibrary::ApplyLuokePresetToTaggedActors(UObject* WorldContextObject, ELuokeMobilePipelinePreset Preset, FName CharacterTag, FName EffectTag)

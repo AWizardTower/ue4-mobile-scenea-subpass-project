@@ -31,6 +31,9 @@ public:
 	static void SetLuokeMaskVisualizeMode(int32 VisualizeMode);
 
 	UFUNCTION(BlueprintCallable, Category = "Luoke|Mobile Pipeline")
+	static void SetLuokeMaskApplyStage(int32 MaskApplyStage);
+
+	UFUNCTION(BlueprintCallable, Category = "Luoke|Mobile Pipeline")
 	static void SetActorLuokeSceneClass(AActor* Actor, float SceneClass, bool bRenderCustomDepth, int32 CustomDepthStencilValue);
 
 	UFUNCTION(BlueprintCallable, Category = "Luoke|Mobile Pipeline", meta = (WorldContext = "WorldContextObject"))
@@ -38,4 +41,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Luoke|Mobile Pipeline", meta = (WorldContext = "WorldContextObject"))
 	static int32 ApplyLuokePresetToTaggedActors(UObject* WorldContextObject, ELuokeMobilePipelinePreset Preset, FName CharacterTag, FName EffectTag);
+
+	UFUNCTION(BlueprintCallable, Category = "Luoke|Mobile Pipeline", meta = (WorldContext = "WorldContextObject"))
+	static int32 ApplyLuokeEffectsPresetToTaggedActors(UObject* WorldContextObject, ELuokeMobilePipelinePreset Preset, FName CharacterTag, FName EffectTag);
+
+	UFUNCTION(BlueprintCallable, Category = "Luoke|Mobile Pipeline", meta = (WorldContext = "WorldContextObject"))
+	static int32 ValidateLuokeEffectActors(UObject* WorldContextObject, FName EffectTag);
 };
