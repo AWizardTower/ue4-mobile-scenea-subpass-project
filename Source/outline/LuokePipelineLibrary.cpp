@@ -251,9 +251,9 @@ void ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(int32 VisualizeMode)
 
 void ULuokePipelineLibrary::SetLuokeMaskApplyStage(int32 MaskApplyStage)
 {
-	const int32 ClampedStage = FMath::Clamp(MaskApplyStage, 0, 2);
+	const int32 ClampedStage = FMath::Clamp(MaskApplyStage, 0, 3);
 	SetLuokeIntCVar(TEXT("r.Luoke.MaskApplyStage"), ClampedStage);
-	UE_LOG(LogTemp, Display, TEXT("Luoke mask apply stage set to %d (0=off, 1=tonemap profile, 2=after normal translucency)."), ClampedStage);
+	UE_LOG(LogTemp, Display, TEXT("Luoke mask apply stage set to %d (0=off, 1=tonemap profile, 2=full-screen after translucency, 3=vulkan subpass prototype)."), ClampedStage);
 }
 
 void ULuokePipelineLibrary::SetActorLuokeSceneClass(AActor* Actor, float SceneClass, bool bRenderCustomDepth, int32 CustomDepthStencilValue)

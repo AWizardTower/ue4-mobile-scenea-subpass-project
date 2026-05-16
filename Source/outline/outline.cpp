@@ -133,6 +133,34 @@ void RunLuokeEffectsPreset(ELuokeMobilePipelinePreset Preset)
 	ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(0);
 }
 
+void RunLuokeSubpassSceneA()
+{
+	SetIntCVar(TEXT("r.Luoke.ForceLegacyMobileTonemapper"), 0);
+	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
+	SetIntCVar(TEXT("r.SeparateTranslucency"), 1);
+	SetIntCVar(TEXT("r.SeparateTranslucencyScreenPercentage"), 100);
+
+	if (UWorld* World = FindLuokeCommandWorld())
+	{
+		const int32 UpdatedActorCount = ULuokePipelineLibrary::ApplyLuokeEffectsPresetToTaggedActors(
+			World,
+			ELuokeMobilePipelinePreset::SceneColorAlphaOptimized,
+			TEXT("Character"),
+			TEXT("Effect"));
+		ULuokePipelineLibrary::SetLuokeMaskApplyStage(3);
+		SetFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.0f);
+		SetIntCVar(TEXT("r.Luoke.DebugView"), 1);
+		UE_LOG(LogTemp, Display, TEXT("Luoke Vulkan subpass SceneColor.A preset applied to %d character actor(s) in world %s. Stage 3 falls back to the stage 2 full-screen pass on non-Android-Vulkan platforms."), UpdatedActorCount, *World->GetName());
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("Luoke Vulkan subpass SceneColor.A preset applied without a world; tagged actors were not updated."));
+	ULuokePipelineLibrary::ApplyLuokePipelinePreset(ELuokeMobilePipelinePreset::SceneColorAlphaOptimized);
+	ULuokePipelineLibrary::SetLuokeMaskApplyStage(3);
+	SetFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.0f);
+	SetIntCVar(TEXT("r.Luoke.DebugView"), 1);
+}
+
 void ValidateLuokeEffects()
 {
 	if (UWorld* World = FindLuokeCommandWorld())
@@ -238,6 +266,11 @@ static FAutoConsoleCommand CmdLuokeEffectsCompare(
 	TEXT("luoke_effects_compare"),
 	TEXT("Switch to Luoke compare path using the after-translucency mask pass."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokeEffectsPreset, ELuokeMobilePipelinePreset::CompareDebug));
+
+static FAutoConsoleCommand CmdLuokeSubpassSceneA(
+	TEXT("luoke_subpass_scenea"),
+	TEXT("Switch to Luoke SceneColor.A Android Vulkan subpass prototype; non-native platforms fall back to stage 2."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassSceneA));
 
 static FAutoConsoleCommand CmdLuokeValidateEffects(
 	TEXT("luoke_validate_effects"),
