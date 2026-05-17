@@ -233,12 +233,17 @@ void SetLuokeScenePostprocessDefaults(int32 SceneEffectMode)
 	SetFloatCVar(TEXT("r.Luoke.FogColorR"), 0.72f);
 	SetFloatCVar(TEXT("r.Luoke.FogColorG"), 0.80f);
 	SetFloatCVar(TEXT("r.Luoke.FogColorB"), 0.90f);
-	SetFloatCVar(TEXT("r.Luoke.TaggedFogWeight"), 1.0f);
+	SetFloatCVar(TEXT("r.Luoke.TaggedFogWeight"), 0.65f);
 	SetFloatCVar(TEXT("r.Luoke.GradeSaturation"), 0.85f);
 	SetFloatCVar(TEXT("r.Luoke.GradeContrast"), 1.05f);
-	SetFloatCVar(TEXT("r.Luoke.GradeTintR"), 1.03f);
+	SetFloatCVar(TEXT("r.Luoke.GradeTintR"), 0.90f);
 	SetFloatCVar(TEXT("r.Luoke.GradeTintG"), 0.98f);
-	SetFloatCVar(TEXT("r.Luoke.GradeTintB"), 0.92f);
+	SetFloatCVar(TEXT("r.Luoke.GradeTintB"), 1.08f);
+	SetFloatCVar(TEXT("r.Luoke.TaggedGradeSaturation"), 1.05f);
+	SetFloatCVar(TEXT("r.Luoke.TaggedGradeContrast"), 1.03f);
+	SetFloatCVar(TEXT("r.Luoke.TaggedGradeTintR"), 1.06f);
+	SetFloatCVar(TEXT("r.Luoke.TaggedGradeTintG"), 0.98f);
+	SetFloatCVar(TEXT("r.Luoke.TaggedGradeTintB"), 0.92f);
 }
 
 void RunLuokePreset(ELuokeMobilePipelinePreset Preset)
