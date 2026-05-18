@@ -292,6 +292,7 @@ void RunLuokeProfilePreset(ELuokeMobilePipelinePreset Preset)
 	SetIntCVar(TEXT("r.Luoke.ForceLegacyMobileTonemapper"), 0);
 	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
 	SetIntCVar(TEXT("r.Luoke.MaskApplyStage"), 1);
+	SetIntCVar(TEXT("r.Luoke.SubpassChainMode"), 0);
 	SetLuokeScenePostprocessDefaults(0);
 	ULuokePipelineLibrary::SetLuokeMaskVisualizeMode(0);
 	RunLuokePreset(Preset);
@@ -308,6 +309,7 @@ void RunLuokeEffectsPreset(ELuokeMobilePipelinePreset Preset)
 	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
 	SetIntCVar(TEXT("r.SeparateTranslucency"), 1);
 	SetIntCVar(TEXT("r.SeparateTranslucencyScreenPercentage"), 100);
+	SetIntCVar(TEXT("r.Luoke.SubpassChainMode"), 0);
 	SetLuokeScenePostprocessDefaults(0);
 
 	if (UWorld* World = FindLuokeCommandWorld())
@@ -337,6 +339,7 @@ void RunLuokeSubpassSceneA()
 	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
 	SetIntCVar(TEXT("r.SeparateTranslucency"), 1);
 	SetIntCVar(TEXT("r.SeparateTranslucencyScreenPercentage"), 100);
+	SetIntCVar(TEXT("r.Luoke.SubpassChainMode"), 0);
 	SetLuokeScenePostprocessDefaults(0);
 
 	if (UWorld* World = FindLuokeCommandWorld())
@@ -361,12 +364,13 @@ void RunLuokeSubpassSceneA()
 	SetIntCVar(TEXT("r.Luoke.DebugView"), 1);
 }
 
-void RunLuokeScenePostprocess(bool bUseSubpass, int32 SceneEffectMode)
+void RunLuokeScenePostprocess(bool bUseSubpass, int32 SceneEffectMode, bool bUseSubpassChain = false)
 {
 	SetIntCVar(TEXT("r.Luoke.ForceLegacyMobileTonemapper"), 0);
 	SetIntCVar(TEXT("r.Mobile.TonemapperFilm"), 1);
 	SetIntCVar(TEXT("r.SeparateTranslucency"), 1);
 	SetIntCVar(TEXT("r.SeparateTranslucencyScreenPercentage"), 100);
+	SetIntCVar(TEXT("r.Luoke.SubpassChainMode"), bUseSubpassChain ? 1 : 0);
 	SetLuokeScenePostprocessDefaults(SceneEffectMode);
 
 	if (UWorld* World = FindLuokeCommandWorld())
@@ -379,7 +383,7 @@ void RunLuokeScenePostprocess(bool bUseSubpass, int32 SceneEffectMode)
 		ULuokePipelineLibrary::SetLuokeMaskApplyStage(bUseSubpass ? 3 : 2);
 		SetFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.55f);
 		SetIntCVar(TEXT("r.Luoke.DebugView"), 1);
-		UE_LOG(LogTemp, Display, TEXT("Luoke scene postprocess preset applied to %d character actor(s) in world %s. Stage=%d SceneEffectMode=%d."), UpdatedActorCount, *World->GetName(), bUseSubpass ? 3 : 2, SceneEffectMode);
+		UE_LOG(LogTemp, Display, TEXT("Luoke scene postprocess preset applied to %d character actor(s) in world %s. Stage=%d SceneEffectMode=%d SubpassChainMode=%d."), UpdatedActorCount, *World->GetName(), bUseSubpass ? 3 : 2, SceneEffectMode, bUseSubpassChain ? 1 : 0);
 		return;
 	}
 
@@ -388,6 +392,13 @@ void RunLuokeScenePostprocess(bool bUseSubpass, int32 SceneEffectMode)
 	ULuokePipelineLibrary::SetLuokeMaskApplyStage(bUseSubpass ? 3 : 2);
 	SetFloatCVar(TEXT("r.Luoke.SceneDarkenFactor"), 0.55f);
 	SetIntCVar(TEXT("r.Luoke.DebugView"), 1);
+}
+
+void RunLuokeSubpassChainSceneA()
+{
+	RunLuokeSubpassSceneA();
+	SetIntCVar(TEXT("r.Luoke.SubpassChainMode"), 1);
+	UE_LOG(LogTemp, Display, TEXT("Luoke subpass chain SceneColor.A preset enabled. Non-Android-Vulkan platforms fall back to the stable stage 3 path."));
 }
 
 void RunLuokeEffectsPostprocess()
@@ -400,9 +411,19 @@ void RunLuokeSubpassPostprocess()
 	RunLuokeScenePostprocess(true, 1);
 }
 
+void RunLuokeSubpassChainPostprocess()
+{
+	RunLuokeScenePostprocess(true, 1, true);
+}
+
 void RunLuokeSubpassFogDebug()
 {
 	RunLuokeScenePostprocess(true, 2);
+}
+
+void RunLuokeSubpassChainFogDebug()
+{
+	RunLuokeScenePostprocess(true, 2, true);
 }
 
 void RunLuokeEffectsTintFog()
@@ -413,6 +434,11 @@ void RunLuokeEffectsTintFog()
 void RunLuokeSubpassTintFog()
 {
 	RunLuokeScenePostprocess(true, 3);
+}
+
+void RunLuokeSubpassChainTintFog()
+{
+	RunLuokeScenePostprocess(true, 3, true);
 }
 
 void ValidateLuokeEffects()
@@ -641,6 +667,11 @@ static FAutoConsoleCommand CmdLuokeSubpassSceneA(
 	TEXT("Switch to Luoke SceneColor.A Android Vulkan subpass prototype; non-native platforms fall back to stage 2."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassSceneA));
 
+static FAutoConsoleCommand CmdLuokeSubpassChainSceneA(
+	TEXT("luoke_subpass_chain_scenea"),
+	TEXT("Switch to Luoke SceneColor.A subpass chain prototype with separate translucency composite; non-native platforms fall back to stage 3."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassChainSceneA));
+
 static FAutoConsoleCommand CmdLuokeEffectsPostprocess(
 	TEXT("luoke_effects_postprocess"),
 	TEXT("Switch to Luoke stage 2 full-screen simplified scene grading and postprocess fog."),
@@ -651,10 +682,20 @@ static FAutoConsoleCommand CmdLuokeSubpassPostprocess(
 	TEXT("Switch to Luoke stage 3 Vulkan subpass simplified scene grading and postprocess fog."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassPostprocess));
 
+static FAutoConsoleCommand CmdLuokeSubpassChainPostprocess(
+	TEXT("luoke_subpass_chain_postprocess"),
+	TEXT("Switch to Luoke stage 4 subpass chain simplified scene grading and postprocess fog."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassChainPostprocess));
+
 static FAutoConsoleCommand CmdLuokeSubpassFogDebug(
 	TEXT("luoke_subpass_fogdebug"),
 	TEXT("Switch to Luoke stage 3 Vulkan subpass fog-factor debug view."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassFogDebug));
+
+static FAutoConsoleCommand CmdLuokeSubpassChainFogDebug(
+	TEXT("luoke_subpass_chain_fogdebug"),
+	TEXT("Switch to Luoke stage 4 subpass chain fog-factor debug view."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassChainFogDebug));
 
 static FAutoConsoleCommand CmdLuokeEffectsTintFog(
 	TEXT("luoke_effects_tintfog"),
@@ -665,6 +706,11 @@ static FAutoConsoleCommand CmdLuokeSubpassTintFog(
 	TEXT("luoke_subpass_tintfog"),
 	TEXT("Switch to Luoke stage 3 Vulkan subpass class tint and fog debug view: scene blue, tagged pixels red."),
 	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassTintFog));
+
+static FAutoConsoleCommand CmdLuokeSubpassChainTintFog(
+	TEXT("luoke_subpass_chain_tintfog"),
+	TEXT("Switch to Luoke stage 4 subpass chain class tint and fog debug view: scene blue, tagged pixels red."),
+	FConsoleCommandDelegate::CreateStatic(&RunLuokeSubpassChainTintFog));
 
 static FAutoConsoleCommand CmdLuokeValidateEffects(
 	TEXT("luoke_validate_effects"),
